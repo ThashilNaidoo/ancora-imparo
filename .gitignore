@@ -1,0 +1,15 @@
+# Generated, large or machine-specific. Never commit.
+.venv/
+outputs/
+workspace/
+checkpoints/
+data/
+weights/
+third_party/
+*.pth
+*.ckpt
+*.pkl
+*.npz
+*.log
+.pytest_cache/
+wandb/

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ancora</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext x='32' y='54' text-anchor='middle' font-family='Georgia,serif' font-size='62' fill='%23D0391C'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+
+<!-- ############################################################################################################### -->
+<!--                                                     Top Bar                                                     -->
+<!-- =============================================================================================================== -->
+<!--                 The name, the four tabs, the run picker (Inspect and Replay) and the GPU status                 -->
+<!-- ############################################################################################################### -->
+<header class="top">
+  <a class="brand" href="#run">Ancora</a>
+  <nav aria-label="Tabs">
+    <a href="#run">Run</a>
+    <a href="#inspect">Inspect</a>
+    <a href="#replay">Replay</a>
+    <a href="#results">Results</a>
+  </nav>
+  <div class="picker" id="picker">
+    <label for="run-pick">Run</label>
+    <select id="run-pick"></select>
+  </div>
+  <div class="status" id="status"><span class="dot"></span>Connecting…</div>
+</header>
+
+<main>
+
+<!-- ############################################################################################################### -->
+<!--                                                       Run                                                       -->
+<!-- =============================================================================================================== -->
+<!--           An experiment: presets for the report's experiments, the settings and the commands they run           -->
+<!--                      The other jobs, the running job and its log, and the logs of past jobs                     -->
+<!-- ############################################################################################################### -->
+<section id="run" hidden>
+  <div class="cols">
+    <div>
+      <h2>Experiment</h2>
+      <div class="form">
+        <span class="label">Preset</span>
+        <span class="choice" id="f-preset"></span>
+
+        <label for="f-name">Name</label>
+        <input type="text" id="f-name" spellcheck="false" autocomplete="off">
+
+        <span class="label">Real object</span>
+        <span class="choice" id="f-oracle">
+          <button aria-pressed="true" data-v="controlled">Controlled</button>
+          <button aria-pressed="false" data-v="trained">PhysTwin’s trained twin</button>
+        </span>
+
+        <span class="label c-only">Stiffness</span>
+        <span class="choice c-only" id="f-grid">
+          <button aria-pressed="true" data-v="0">On the twins’ grid</button>
+          <button aria-pressed="false" data-v="1">Between grid values</button>
+        </span>
+
+        <span class="label c-only">Settings</span>
+        <span class="choice c-only" id="f-shift">
+          <button aria-pressed="true" data-v="0">PhysTwin defaults</button>
+          <button aria-pressed="false" data-v="1">Shifted</button>
+        </span>
+
+        <label class="c-only" for="f-sigma">Unevenness σ</label>
+        <span class="c-only"><input type="number" id="f-sigma" min="0" max="1" step="0.05" value="0"></span>
+
+        <span class="label">Builds</span>
+        <span>
+          <span class="choice" id="f-builds">
+            <button aria-pressed="false" data-v="1">One</button>
+            <button aria-pressed="true" data-v="4">Four, averaged</button>
+          </span>
+          <p class="help">Four builds take about four times as long as one.</p>
+        </span>
+
+        <span class="label">Easy control</span>
+        <span class="choice" id="f-control"><button aria-pressed="false" data-v="1">Also run</button></span>
+
+        <span></span>
+        <span><button class="btn primary" id="f-go">Start</button> <span class="error" id="f-error"></span></span>
+      </div>
+      <h3>Commands</h3>
+      <ol class="plan" id="plan"></ol>
+    </div>
+
+    <div>
+      <h2>Other jobs</h2>
+      <ul class="jobs" id="tools"></ul>
+
+      <div class="jobhead">
+        <h2 id="job-title">No job running</h2>
+        <button class="btn" id="job-cancel" hidden>Stop</button>
+      </div>
+      <ol class="plan" id="job-steps"></ol>
+      <pre class="log" id="job-log"></pre>
+
+      <h2>Past jobs</h2>
+      <ul class="logs" id="logs"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- ############################################################################################################### -->
+<!--                                                     Inspect                                                     -->
+<!-- =============================================================================================================== -->
+<!--            The real object or any hypothesis in 3-D, the camera's depth image, and the run's settings           -->
+<!-- ############################################################################################################### -->
+<section id="inspect" hidden>
+  <div class="cols wide">
+    <figure class="plate">
+      <div class="frame grab">
+        <canvas id="v-inspect" height="500"></canvas>
+        <div class="tools choice">
+          <button aria-pressed="true" data-view="camera">Camera</button>
+          <button aria-pressed="false" data-view="side">Side</button>
+          <button aria-pressed="false" data-view="top">Above</button>
+        </div>
+      </div>
+      <figcaption>
+        <span class="choice" id="body-pick"></span>
+        <span class="choice" id="arm-pick"><button aria-pressed="true" data-arm="1">Arm in colour</button></span>
+      </figcaption>
+    </figure>
+
+    <div>
+      <figure class="plate">
+        <div class="frame"><canvas id="v-depth"></canvas></div>
+        <figcaption>
+          <span class="choice" id="depth-pick">
+            <button aria-pressed="true" data-d="noisy">Noisy</button>
+            <button aria-pressed="false" data-d="clean">Clean</button>
+            <button aria-pressed="false" data-d="unscreened">No occluder</button>
+          </span>
+          <span class="quiet">Darker is nearer</span>
+        </figcaption>
+      </figure>
+      <dl class="facts" id="facts"></dl>
+    </div>
+  </div>
+</section>
+
+<!-- ############################################################################################################### -->
+<!--                                                      Replay                                                     -->
+<!-- =============================================================================================================== -->
+<!--                   One episode of the loop for any policy and seed, and any poke simulated live                  -->
+<!-- ############################################################################################################### -->
+<section id="replay" hidden>
+  <div class="toolbar">
+    <span class="choice" id="policy">
+      <button aria-pressed="true" data-p="chosen">Chosen</button>
+      <button aria-pressed="false" data-p="random">Random</button>
+      <button aria-pressed="false" data-p="fixed">Fixed</button>
+      <button aria-pressed="false" data-p="chosen_shapes">Shapes only</button>
+      <button aria-pressed="false" data-p="peek">Peek</button>
+    </span>
+    <span class="field"><label for="seed">Seed</label><input type="number" id="seed" min="0" max="199" value="0"></span>
+    <span class="field end">
+      <button class="btn" id="step-prev" aria-label="Previous poke">←</button>
+      <button class="btn" id="step-play">Play</button>
+      <button class="btn" id="step-next" aria-label="Next poke">→</button>
+      <button class="btn primary" id="step-all">Run all 10</button>
+    </span>
+  </div>
+  <div class="timeline" id="timeline"></div>
+
+  <div class="cols wide">
+    <figure class="plate">
+      <div class="frame grab">
+        <canvas id="v-trial" height="440"></canvas>
+        <div class="tools choice">
+          <button aria-pressed="true" data-view="camera">Camera</button>
+          <button aria-pressed="false" data-view="side">Side</button>
+        </div>
+      </div>
+      <figcaption><span id="trial-caption"></span></figcaption>
+    </figure>
+    <div>
+      <h2 id="belief-title">Belief</h2>
+      <div class="rows" id="belief"></div>
+      <dl class="facts" id="step-facts"></dl>
+    </div>
+  </div>
+
+  <h2>Belief on the true shape, this seed</h2>
+  <div class="legend" id="trial-legend"></div>
+  <div class="chart" id="trial-chart"></div>
+
+  <h2>Live poke</h2>
+  <div class="cols wide">
+    <figure class="plate">
+      <div class="frame grab">
+        <canvas id="v-watch" height="420"></canvas>
+        <div class="tools choice" id="watch-views">
+          <button aria-pressed="false" data-view="camera">Camera</button>
+          <button aria-pressed="true" data-view="side">Side</button>
+        </div>
+        <div class="busy" id="watch-busy"></div>
+      </div>
+      <figcaption>
+        <span id="watch-caption"></span>
+        <span class="field">
+          <button class="btn" id="watch-play" disabled>Play</button>
+          <input type="range" id="watch-frame" min="0" max="0" value="0" disabled aria-label="Frame">
+        </span>
+      </figcaption>
+    </figure>
+    <div>
+      <p><button class="btn primary" id="watch-go" disabled>Simulate</button></p>
+      <p class="label">Twin shown</p>
+      <div class="choice" id="watch-shape"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ############################################################################################################### -->
+<!--                                                     Results                                                     -->
+<!-- =============================================================================================================== -->
+<!--                  Every run on disk: the loop after 1, 5 or 10 pokes, the identifiability check,                 -->
+<!--                                        PhysTwin's metrics and the figures                                       -->
+<!-- ############################################################################################################### -->
+<section id="results" hidden>
+  <h2>The loop</h2>
+  <div class="toolbar">
+    <span class="choice" id="r-measure">
+      <button aria-pressed="true" data-m="p_true">Belief on the true shape</button>
+      <button aria-pressed="false" data-m="map_true">True shape most likely</button>
+      <button aria-pressed="false" data-m="twin_err">Twin error (mm)</button>
+    </span>
+    <span class="field"><span class="label">After</span>
+      <span class="choice" id="r-k">
+        <button aria-pressed="false" data-k="1">1</button>
+        <button aria-pressed="true" data-k="5">5</button>
+        <button aria-pressed="false" data-k="10">10</button>
+      </span><span class="label">pokes</span></span>
+    <span class="field end"><button class="btn quiet" id="r-csv">Copy as CSV</button></span>
+  </div>
+  <div class="scroll"><table class="ledger" id="r-loop"></table></div>
+  <p class="help">Mean over the seeds, with the 95% interval. Click a row to plot it.</p>
+  <h3 id="r-chart-title"></h3>
+  <div class="legend" id="r-legend"></div>
+  <div class="chart" id="r-chart"></div>
+
+  <h2>Identifiability</h2>
+  <div class="scroll"><table class="ledger" id="r-gap"></table></div>
+  <p class="help">Medians over the 40 pokes, noise-free views (gap_check.py).</p>
+
+  <h2>PhysTwin</h2>
+  <div class="scroll"><table class="ledger" id="r-base"></table></div>
+
+  <h2>Figures</h2>
+  <div class="gallery" id="gallery"></div>
+</section>
+
+</main>
+</body>
+</html>
